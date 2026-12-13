@@ -45,9 +45,16 @@ void meter (juce::Graphics& g, juce::Rectangle<int> r, float value)
 // "Sure" / "Likely" / "Check by ear" from a calibrated confidence
 std::pair<juce::String, juce::Colour> confidenceWord (float c)
 {
-    if (c >= 0.75f) return { "Sure", sureCol };
-    if (c >= 0.6f)  return { "Likely", likelyCol };
-    return { "Check by ear", checkCol };
+    if (c >= 0.75f) return { swell::tr ("Sure", u8"Sûr", "Seguro"), sureCol };
+    if (c >= 0.6f)  return { swell::tr ("Likely", "Probable", "Probable"), likelyCol };
+    return { swell::tr ("Check by ear", u8"À vérifier à l'oreille", u8"Compruébalo de oído"), checkCol };
+}
+
+// The key as shown ("C# minor", "C# mineur", "C# menor"). Key::name() stays English: it is sent to Chord Motion.
+juce::String keyLabel (const SwellKey::Key& k)
+{
+    return juce::String (SwellKey::noteNames[k.tonic])
+         + (k.minor ? swell::tr (" minor", " mineur", " menor") : swell::tr (" major", " majeur", " mayor"));
 }
 
 void setupButton (juce::TextButton& b, const juce::String& style = {})
@@ -109,13 +116,15 @@ void DropZone::paint (juce::Graphics& g)
 
     g.setColour (text);
     g.setFont (swellFont (24.0f, true));
-    g.drawText ("Drop your beat here", r.withY (c.y - 22.0f).withHeight (30.0f), juce::Justification::centred);
+    g.drawText (swell::tr ("Drop your beat here", u8"Dépose ton beat ici", u8"Suelta tu beat aquí"), r.withY (c.y - 22.0f).withHeight (30.0f), juce::Justification::centred);
     g.setColour (labelCol);
     g.setFont (swellFont (14.0f));
-    g.drawText (juce::String::fromUTF8 ("WAV, MP3, AIFF, FLAC  \xc2\xb7  or click to browse"), r.withY (c.y + 16.0f).withHeight (20.0f), juce::Justification::centred);
-    g.setColour (hint.startsWith ("Cannot") ? checkCol : soft);
+    g.drawText (swell::tr (u8"WAV, MP3, AIFF, FLAC  ·  or click to browse", u8"WAV, MP3, AIFF, FLAC  ·  ou clique pour parcourir",
+                           u8"WAV, MP3, AIFF, FLAC  ·  o haz clic para buscar"), r.withY (c.y + 16.0f).withHeight (20.0f), juce::Justification::centred);
+    g.setColour (hint.isNotEmpty() ? checkCol : soft); // the hint is only ever an error
     g.setFont (swellFont (12.0f));
-    g.drawText (hint.isNotEmpty() ? hint : "Key and BPM in about one second", r.withY (c.y + 44.0f).withHeight (18.0f), juce::Justification::centred);
+    g.drawText (hint.isNotEmpty() ? hint : swell::tr ("Key and BPM in about one second", u8"Tonalité et BPM en une seconde environ",
+                                                     "Tonalidad y BPM en un segundo aproximadamente"), r.withY (c.y + 44.0f).withHeight (18.0f), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -174,7 +183,7 @@ SwellKeyEditor::SwellKeyEditor (SwellKeyProcessor& p)
     copyButton.setColour (juce::TextButton::textColourOffId, background);
     copyButton.onClick = [this]
     {
-        juce::SystemClipboard::copyTextToClipboard (selectedKey().name() + juce::String::fromUTF8 (" \xc2\xb7 ") + formatBpm (shownBpm()) + " BPM");
+        juce::SystemClipboard::copyTextToClipboard (keyLabel (selectedKey()) + juce::String::fromUTF8 (" \xc2\xb7 ") + formatBpm (shownBpm()) + " BPM");
         copiedUntil = juce::Time::getMillisecondCounter() + 1500;
         refreshResult();
     };
@@ -227,11 +236,12 @@ juce::String SwellKeyEditor::formatBpm (double b)
 
 juce::String SwellKeyEditor::relationTo (const SwellKey::Key& d, const SwellKey::Key& o)
 {
-    if (d.tonic == o.tonic && d.minor == o.minor) return "detected";
+    if (d.tonic == o.tonic && d.minor == o.minor) return swell::tr ("detected", u8"détectée", "detectada");
     const int rel = d.minor ? (d.tonic + 3) % 12 : (d.tonic + 9) % 12;
-    if (o.minor != d.minor && o.tonic == rel) return "same notes";
-    if (o.minor == d.minor && (o.tonic == (d.tonic + 7) % 12 || o.tonic == (d.tonic + 5) % 12)) return "close key (fifth)";
-    if (o.minor != d.minor && o.tonic == d.tonic) return "same root";
+    if (o.minor != d.minor && o.tonic == rel) return swell::tr ("same notes", u8"mêmes notes", "mismas notas");
+    if (o.minor == d.minor && (o.tonic == (d.tonic + 7) % 12 || o.tonic == (d.tonic + 5) % 12))
+        return swell::tr ("close key (fifth)", u8"tonalité voisine (quinte)", "tonalidad vecina (quinta)");
+    if (o.minor != d.minor && o.tonic == d.tonic) return swell::tr ("same root", u8"même fondamentale", u8"misma tónica");
     return {};
 }
 
@@ -261,7 +271,7 @@ void SwellKeyEditor::startAnalysis (const juce::File& f)
 
 void SwellKeyEditor::browse()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose a beat", juce::File(), "*.wav;*.mp3;*.aif;*.aiff;*.flac;*.ogg");
+    chooser = std::make_unique<juce::FileChooser> (swell::tr ("Choose a beat", "Choisis un beat", "Elige un beat"), juce::File(), "*.wav;*.mp3;*.aif;*.aiff;*.flac;*.ogg");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& fc)
                           {
@@ -334,7 +344,7 @@ void SwellKeyEditor::refreshResult()
     {
         if (i == selected) continue;
         altIndex[slot] = i;
-        (slot == 0 ? alt1 : alt2).setInfo (keys[i].name(), keys[i].camelot(), relationTo (r.key, keys[i]));
+        (slot == 0 ? alt1 : alt2).setInfo (keyLabel (keys[i]), keys[i].camelot(), relationTo (r.key, keys[i]));
         ++slot;
     }
 
@@ -343,8 +353,13 @@ void SwellKeyEditor::refreshResult()
     doubleButton.setButtonText (juce::String::fromUTF8 ("\xc3\x97" "2  \xc2\xb7  ") + formatBpm (bpm * 2.0));
 
     const bool copied = juce::Time::getMillisecondCounter() < copiedUntil;
-    copyButton.setButtonText (copied ? "COPIED!" : "COPY  " + selectedKey().name().toUpperCase() + juce::String::fromUTF8 ("  \xc2\xb7  ") + formatBpm (bpm) + " BPM");
-    sendButton.setButtonText (juce::Time::getMillisecondCounter() < sentUntil ? "SENT!  Click SWELL KEY in Chord Motion" : "SEND TO CHORD MOTION");
+    copyButton.setButtonText (copied ? swell::tr ("COPIED!", u8"COPIÉ !", u8"¡COPIADO!")
+                                     : swell::tr ("COPY  ", "COPIER  ", "COPIAR  ") + keyLabel (selectedKey()).toUpperCase()
+                                           + juce::String::fromUTF8 ("  \xc2\xb7  ") + formatBpm (bpm) + " BPM");
+    sendButton.setButtonText (juce::Time::getMillisecondCounter() < sentUntil
+                                  ? swell::tr ("SENT!  Click SWELL KEY in Chord Motion", u8"ENVOYÉ !  Clique SWELL KEY dans Chord Motion",
+                                               u8"¡ENVIADO!  Pulsa SWELL KEY en Chord Motion")
+                                  : swell::tr ("SEND TO CHORD MOTION", u8"ENVOYER À CHORD MOTION", "ENVIAR A CHORD MOTION"));
 
     // keep a playing preview in the chosen key / tempo
     if (proc.getPreview() != SwellKeyProcessor::Preview::none)
@@ -415,10 +430,13 @@ void SwellKeyEditor::timerCallback()
             lastListenVersion = v;
             hasListenResult = proc.getListenResult (listenResult);
         }
-        listenButton.setButtonText (proc.isListening() ? "STOP" : "START LISTENING");
+        listenButton.setButtonText (proc.isListening() ? swell::tr ("STOP", "STOP", "PARAR")
+                                                       : swell::tr ("START LISTENING", u8"LANCER L'ÉCOUTE", "EMPEZAR A ESCUCHAR"));
         listenButton.setToggleState (proc.isListening(), juce::dontSendNotification);
         listenSendButton.setEnabled (hasListenResult);
-        listenSendButton.setButtonText (juce::Time::getMillisecondCounter() < listenSentUntil ? "SENT!" : "SEND TO CHORD MOTION");
+        listenSendButton.setButtonText (juce::Time::getMillisecondCounter() < listenSentUntil
+                                            ? swell::tr ("SENT!", u8"ENVOYÉ !", u8"¡ENVIADO!")
+                                            : swell::tr ("SEND TO CHORD MOTION", u8"ENVOYER À CHORD MOTION", "ENVIAR A CHORD MOTION"));
         repaint();
     }
     else if (proc.isAnalysing())
@@ -524,10 +542,10 @@ void SwellKeyEditor::paintBusy (juce::Graphics& g)
     }
     g.setColour (text);
     g.setFont (swellFont (20.0f, true));
-    g.drawText (juce::String::fromUTF8 ("Analysing\xe2\x80\xa6"), body.withY (c.y + 20).withHeight (26), juce::Justification::centred);
+    g.drawText (swell::tr (u8"Analysing…", u8"Analyse…", u8"Analizando…"), body.withY (c.y + 20).withHeight (26), juce::Justification::centred);
     g.setColour (labelCol);
     g.setFont (swellFont (13.0f));
-    g.drawText ("listening to the whole track", body.withY (c.y + 50).withHeight (20), juce::Justification::centred);
+    g.drawText (swell::tr ("listening to the whole track", u8"écoute de tout le morceau", "escuchando todo el tema"), body.withY (c.y + 50).withHeight (20), juce::Justification::centred);
 }
 
 void SwellKeyEditor::paintFileResult (juce::Graphics& g)
@@ -555,8 +573,8 @@ void SwellKeyEditor::paintFileResult (juce::Graphics& g)
         g.setColour (soft);
         g.setFont (swellFont (12.0f));
         g.drawText (juce::String (secs / 60) + ":" + juce::String (secs % 60).paddedLeft ('0', 2)
-                        + juce::String::fromUTF8 ("  \xc2\xb7  analysed in ") + juce::String (result.analysisMs / 1000.0, 1) + " s"
-                        + juce::String::fromUTF8 ("  \xc2\xb7  tuning ") + (tuning >= 0 ? "+" : "") + juce::String (tuning) + " ct",
+                        + swell::tr (u8"  ·  analysed in ", u8"  ·  analysé en ", u8"  ·  analizado en ") + juce::String (result.analysisMs / 1000.0, 1) + " s"
+                        + swell::tr (u8"  ·  tuning ", u8"  ·  accordage ", u8"  ·  afinación ") + (tuning >= 0 ? "+" : "") + juce::String (tuning) + " ct",
                     infoX, stripArea.getY() + 32, 330, 18, juce::Justification::centredLeft);
     }
 
@@ -565,20 +583,20 @@ void SwellKeyEditor::paintFileResult (juce::Graphics& g)
     {
         const auto k = keyCard.reduced (18);
         const auto key = selectedKey();
-        caption (g, "KEY", k.withHeight (20));
+        caption (g, swell::tr ("KEY", u8"TONALITÉ", "TONALIDAD"), k.withHeight (20));
         badge (g, "Camelot " + key.camelot(), k.withHeight (20));
         g.setColour (text);
         g.setFont (swellFont (44.0f, true));
-        g.drawText (key.name(), k.getX(), k.getY() + 26, k.getWidth(), 52, juce::Justification::centredLeft);
+        g.drawText (keyLabel (key), k.getX(), k.getY() + 26, k.getWidth(), 52, juce::Justification::centredLeft);
 
-        const auto [word, colour] = selected != 0 ? std::pair<juce::String, juce::Colour> { "Your pick", orange } : confidenceWord (r.keyConfidence);
+        const auto [word, colour] = selected != 0 ? std::pair<juce::String, juce::Colour> { swell::tr ("Your pick", "Ton choix", u8"Tu elección"), orange } : confidenceWord (r.keyConfidence);
         g.setFont (swellFont (12.0f, true));
         g.setColour (colour);
         g.drawText (word, k.getX(), k.getY() + 88, 200, 16, juce::Justification::centredLeft);
         g.setColour (labelCol);
-        g.drawText (selected != 0 ? "chosen" : juce::String (juce::roundToInt (r.keyConfidence * 100.0f)) + " %", k.getX(), k.getY() + 88, k.getWidth(), 16, juce::Justification::centredRight);
+        g.drawText (selected != 0 ? swell::tr ("chosen", "choisie", "elegida") : juce::String (juce::roundToInt (r.keyConfidence * 100.0f)) + " %", k.getX(), k.getY() + 88, k.getWidth(), 16, juce::Justification::centredRight);
         meter (g, { k.getX(), k.getY() + 108, k.getWidth(), 6 }, selected != 0 ? 1.0f : r.keyConfidence);
-        caption (g, "OTHER POSSIBILITIES", { k.getX(), k.getY() + 126, k.getWidth(), 16 }, soft);
+        caption (g, swell::tr ("OTHER POSSIBILITIES", u8"AUTRES POSSIBILITÉS", "OTRAS POSIBILIDADES"), { k.getX(), k.getY() + 126, k.getWidth(), 16 }, soft);
     }
 
     // TEMPO card
@@ -594,7 +612,7 @@ void SwellKeyEditor::paintFileResult (juce::Graphics& g)
         g.drawText (bpmText, t.getX(), t.getY() + 22, w + 4, 62, juce::Justification::centredLeft);
         g.setColour (labelCol);
         g.setFont (swellFont (16.0f, true));
-        g.drawText (tappedBpm > 0.0 ? "BPM (tapped)" : "BPM", t.getX() + w + 12, t.getY() + 50, 160, 24, juce::Justification::centredLeft);
+        g.drawText (tappedBpm > 0.0 ? swell::tr ("BPM (tapped)", u8"BPM (tapé)", "BPM (marcado)") : juce::String ("BPM"), t.getX() + w + 12, t.getY() + 50, 160, 24, juce::Justification::centredLeft);
 
         const auto [word, colour] = confidenceWord (r.bpmConfidence);
         g.setFont (swellFont (12.0f, true));
@@ -603,10 +621,12 @@ void SwellKeyEditor::paintFileResult (juce::Graphics& g)
         g.setColour (labelCol);
         g.drawText (juce::String (juce::roundToInt (r.bpmConfidence * 100.0f)) + " %", t.getX(), t.getY() + 88, t.getWidth(), 16, juce::Justification::centredRight);
         meter (g, { t.getX(), t.getY() + 108, t.getWidth(), 6 }, r.bpmConfidence);
-        caption (g, "HALF OR DOUBLE?", { t.getX(), t.getY() + 126, t.getWidth(), 16 }, soft);
+        caption (g, swell::tr ("HALF OR DOUBLE?", u8"MOITIÉ OU DOUBLE ?", u8"¿MITAD O DOBLE?"), { t.getX(), t.getY() + 126, t.getWidth(), 16 }, soft);
         g.setColour (soft);
         g.setFont (swellFont (12.0f));
-        g.drawFittedText ("Trap at 140 and R&B at 70 share the same groove: pick the one your DAW is set to.",
+        g.drawFittedText (swell::tr ("Trap at 140 and R&B at 70 share the same groove: pick the one your DAW is set to.",
+                                     u8"La trap à 140 et le R&B à 70 ont le même groove : prends celui réglé dans ton DAW.",
+                                     u8"El trap a 140 y el R&B a 70 comparten el mismo groove: elige el que tenga tu DAW."),
                           { t.getX(), t.getY() + 208, t.getWidth(), 36 }, juce::Justification::topLeft, 2, 1.0f);
     }
 }
@@ -632,11 +652,13 @@ void SwellKeyEditor::paintListen (juce::Graphics& g)
         }
         g.setColour (text);
         g.setFont (swellFont (20.0f, true));
-        g.drawText (on ? juce::String::fromUTF8 ("Listening\xe2\x80\xa6") : juce::String ("Ready to listen"),
+        g.drawText (on ? swell::tr (u8"Listening…", u8"Écoute…", u8"Escuchando…") : swell::tr ("Ready to listen", u8"Prêt à écouter", "Listo para escuchar"),
                     listenCard.withY ((int) c.y + 100).withHeight (26), juce::Justification::centred);
         g.setColour (labelCol);
         g.setFont (swellFont (13.0f));
-        g.drawFittedText ("Put Swell Key on a mixer track\nand press play in your DAW",
+        g.drawFittedText (swell::tr ("Put Swell Key on a mixer track\nand press play in your DAW",
+                                     "Mets Swell Key sur une piste de ta console\net lance la lecture dans ton DAW",
+                                     "Pon Swell Key en una pista del mezclador\ny dale a play en tu DAW"),
                           listenCard.withY ((int) c.y + 132).withHeight (40).reduced (20, 0), juce::Justification::centredTop, 2);
     }
 
@@ -644,17 +666,17 @@ void SwellKeyEditor::paintListen (juce::Graphics& g)
     card (g, listenKeyCard);
     {
         const auto k = listenKeyCard.reduced (18);
-        caption (g, "KEY SO FAR", k.withHeight (20));
+        caption (g, swell::tr ("KEY SO FAR", u8"TONALITÉ ACTUELLE", "TONALIDAD HASTA AHORA"), k.withHeight (20));
         if (hasListenResult)
             badge (g, "Camelot " + listenResult.key.camelot(), k.withHeight (20));
         g.setColour (hasListenResult ? text : soft);
         g.setFont (swellFont (36.0f, true));
-        g.drawText (hasListenResult ? listenResult.key.name() : juce::String::fromUTF8 ("\xe2\x80\x94"), k.getX(), k.getY() + 28, k.getWidth(), 44, juce::Justification::centredLeft);
+        g.drawText (hasListenResult ? keyLabel (listenResult.key) : juce::String::fromUTF8 ("\xe2\x80\x94"), k.getX(), k.getY() + 28, k.getWidth(), 44, juce::Justification::centredLeft);
         g.setColour (soft);
         g.setFont (swellFont (12.0f));
         const auto msg = hasListenResult
-            ? confidenceWord (listenResult.keyConfidence).first + "  " + juce::String (juce::roundToInt (listenResult.keyConfidence * 100)) + juce::String::fromUTF8 (" %  \xc2\xb7  ") + juce::String (juce::roundToInt (heard)) + " s heard"
-            : juce::String ("needs about 4 s of music");
+            ? confidenceWord (listenResult.keyConfidence).first + "  " + juce::String (juce::roundToInt (listenResult.keyConfidence * 100)) + juce::String::fromUTF8 (" %  \xc2\xb7  ") + juce::String (juce::roundToInt (heard)) + swell::tr (" s heard", u8" s écoutées", " s escuchados")
+            : swell::tr ("needs about 4 s of music", "il faut environ 4 s de musique", u8"necesita unos 4 s de música");
         g.drawText (msg, k.getX(), k.getY() + 80, k.getWidth(), 18, juce::Justification::centredLeft);
         meter (g, { k.getX(), k.getY() + 106, k.getWidth(), 6 }, juce::jmin (1.0f, heard / 20.0f));
     }
@@ -668,7 +690,8 @@ void SwellKeyEditor::paintListen (juce::Graphics& g)
         g.drawText (hasListenResult ? formatBpm (listenResult.bpm) + " BPM" : juce::String::fromUTF8 ("\xe2\x80\x94"), t.getX(), t.getY() + 28, t.getWidth(), 44, juce::Justification::centredLeft);
         g.setColour (soft);
         g.setFont (swellFont (12.0f));
-        g.drawText (hasListenResult ? "or " + formatBpm (listenResult.altBpm) + " BPM" : juce::String ("press START and play"), t.getX(), t.getY() + 80, t.getWidth(), 18, juce::Justification::centredLeft);
+        g.drawText (hasListenResult ? swell::tr ("or ", "ou ", "o ") + formatBpm (listenResult.altBpm) + " BPM"
+                                    : swell::tr ("press START and play", u8"lance l'écoute puis la lecture", "pulsa EMPEZAR y dale a play"), t.getX(), t.getY() + 80, t.getWidth(), 18, juce::Justification::centredLeft);
         meter (g, { t.getX(), t.getY() + 106, t.getWidth(), 6 }, hasListenResult ? listenResult.bpmConfidence : 0.0f);
     }
 }

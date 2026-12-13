@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 
-project(SwellKey VERSION 1.0.0)
+project(SwellKey VERSION 1.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,6 +50,11 @@ juce_add_binary_data(SwellKeyData SOURCES
 target_sources(SwellKey PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)
+
+# UTF-8 source texts (English / French / Spanish interface, Source/SwellLang.h)
+if(MSVC)
+    target_compile_options(SwellKey PRIVATE /utf-8)
+endif()
 
 target_compile_definitions(SwellKey PUBLIC
     JUCE_WEB_BROWSER=0
