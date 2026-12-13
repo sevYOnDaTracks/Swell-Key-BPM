@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "SwellLookAndFeel.h"
+#include "SwellLang.h"
 
 // One of the other possible keys: name + Camelot code, and how it relates to the detected key
 class AltKeyButton : public juce::Button
@@ -68,15 +69,17 @@ private:
     SwellLookAndFeel lnf;
     Mode mode = Mode::file;
 
-    juce::TextButton fileTab { "FILE" }, listenTab { "LISTEN" };
+    juce::TextButton fileTab { swell::tr ("FILE", "FICHIER", "ARCHIVO") }, listenTab { swell::tr ("LISTEN", u8"ÉCOUTE", "ESCUCHA") };
     DropZone dropZone;
-    juce::TextButton newBeat { "NEW BEAT" };
+    juce::TextButton newBeat { swell::tr ("NEW BEAT", "NOUVEAU BEAT", "NUEVO BEAT") };
     AltKeyButton alt1, alt2;
     int altIndex[2] { 1, 2 };
-    juce::TextButton chordButton { "PLAY CHORD" }, scaleButton { "PLAY SCALE" };
-    juce::TextButton halfButton, doubleButton, metroButton { "METRONOME" }, tapButton { "TAP TEMPO" };
-    juce::TextButton copyButton, sendButton { "SEND TO CHORD MOTION" };
-    juce::TextButton listenButton { "START LISTENING" }, listenSendButton { "SEND TO CHORD MOTION" };
+    juce::TextButton chordButton { swell::tr ("PLAY CHORD", "JOUER L'ACCORD", "TOCAR ACORDE") },
+                     scaleButton { swell::tr ("PLAY SCALE", "JOUER LA GAMME", "TOCAR ESCALA") };
+    juce::TextButton halfButton, doubleButton, metroButton { swell::tr ("METRONOME", u8"MÉTRONOME", u8"METRÓNOMO") }, tapButton { "TAP TEMPO" };
+    juce::TextButton copyButton, sendButton { swell::tr ("SEND TO CHORD MOTION", u8"ENVOYER À CHORD MOTION", "ENVIAR A CHORD MOTION") };
+    juce::TextButton listenButton { swell::tr ("START LISTENING", u8"LANCER L'ÉCOUTE", "EMPEZAR A ESCUCHAR") },
+                     listenSendButton { swell::tr ("SEND TO CHORD MOTION", u8"ENVOYER À CHORD MOTION", "ENVIAR A CHORD MOTION") };
     std::unique_ptr<juce::FileChooser> chooser;
 
     SwellKeyProcessor::FileResult result;

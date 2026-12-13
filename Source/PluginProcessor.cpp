@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "SwellLink.h"
+#include "SwellLang.h"
 
 SwellKeyProcessor::SwellKeyProcessor()
     : AudioProcessor (BusesProperties()
@@ -152,7 +153,7 @@ void SwellKeyProcessor::analyseFile (const juce::File& file)
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
         if (reader == nullptr || reader->lengthInSamples <= 0)
         {
-            fr.error = "Cannot read this file";
+            fr.error = swell::tr ("Cannot read this file", "Impossible de lire ce fichier", "No se puede leer este archivo");
         }
         else
         {
